@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 
-const API_BASE = "https://pulserecover-api.onrender.com";
+const API_BASE = "https://pulserecover.onrender.com";
 
 const CATALOG = [
   { sku: "SKU-101", name: "Apex Trail Running Shoes", category: "Footwear", price: 3499, tag: "Sizing Sensitive" },
