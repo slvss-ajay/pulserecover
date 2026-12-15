@@ -37,11 +37,15 @@ export default function App() {
   const [recovering, setRecovering] = useState(false);
   const [latestResult, setLatestResult] = useState(null);
   const [rescuedMessage, setRescuedMessage] = useState("");
-  const [dashboard, setDashboard] = useState({
-    metrics: { total_sessions: 0, high_friction_sessions: 0, recovered_carts: 0 },
-    recent_sessions: [],
-    recovery_actions: [],
+  const [summary, setSummary] = useState({
+    total_sessions: 0,
+    high_friction_sessions: 0,
+    recovered_sessions: 0,
+    total_feedback_items: 0,
+    friction_breakdown: {},
   });
+  const [sessions, setSessions] = useState([]);
+  const [recoveries, setRecoveries] = useState([]);
 
   const t = darkMode ? themes.dark : themes.light;
 
@@ -58,48 +62,22 @@ export default function App() {
         fetch(`${API_BASE}/api/recoveries?limit=15`),
       ]);
 
-      const summary = sumRes.ok ? await sumRes.json() : {};
-      const sessionsRaw = sesRes.ok ? await sesRes.json() : [];
-      const recoveriesRaw = recRes.ok ? await recRes.json() : [];
+      if (sumRes.ok) {
+        const sumData = await sumRes.json();
+        setSummary(sumData);
+      }
 
-      const sessionsList = Array.isArray(sessionsRaw)
-        ? sessionsRaw
-        : sessionsRaw.sessions || sessionsRaw.recent_sessions || sessionsRaw.data || [];
+      if (sesRes.ok) {
+        const sesData = await sesRes.json();
+        const rows = Array.isArray(sesData) ? sesData : sesData.sessions || [];
+        setSessions(rows);
+      }
 
-      const actionsList = Array.isArray(recoveriesRaw)
-        ? recoveriesRaw
-        : recoveriesRaw.recoveries || recoveriesRaw.recovery_actions || recoveriesRaw.data || [];
-
-      const baseMetrics = summary.metrics || summary.summary || summary || {};
-      const derivedTotal = sessionsList.length;
-      const derivedHigh = sessionsList.filter((x) => Number(x.friction_score || 0) >= 60).length;
-      const derivedRecovered = actionsList.filter(
-        (x) => String(x.status || "").toLowerCase() === "recovered"
-      ).length;
-
-      setDashboard({
-        metrics: {
-          total_sessions:
-            baseMetrics.total_sessions ??
-            baseMetrics.totalSessions ??
-            baseMetrics.sessions_count ??
-            derivedTotal,
-          high_friction_sessions:
-            baseMetrics.high_friction_sessions ??
-            baseMetrics.highFrictionSessions ??
-            baseMetrics.high_friction_count ??
-            baseMetrics.friction_alerts ??
-            derivedHigh,
-          recovered_carts:
-            baseMetrics.recovered_sessions ??
-            baseMetrics.recovered_carts ??
-            baseMetrics.recoveredCarts ??
-            baseMetrics.recovered_count ??
-            derivedRecovered,
-        },
-        recent_sessions: sessionsList,
-        recovery_actions: actionsList,
-      });
+      if (recRes.ok) {
+        const recData = await recRes.json();
+        const rows = Array.isArray(recData) ? recData : recData.recoveries || [];
+        setRecoveries(rows);
+      }
     } catch (err) {
       console.error("Dashboard fetch error:", err);
     }
@@ -134,8 +112,9 @@ export default function App() {
 
     const payloads = {
       spec: {
-        user_id: selectedUserId,
+        raw_user_id: selectedUserId,
         sku: targetSku,
+        funnel_stage: "product_detail",
         dwell_seconds: 220,
         spec_backtracks: 6,
         pincode_checks: 0,
@@ -143,8 +122,9 @@ export default function App() {
         payment_error_code: null,
       },
       shipping: {
-        user_id: selectedUserId,
+        raw_user_id: selectedUserId,
         sku: targetSku,
+        funnel_stage: "cart",
         dwell_seconds: 155,
         spec_backtracks: 0,
         pincode_checks: 5,
@@ -152,8 +132,9 @@ export default function App() {
         payment_error_code: null,
       },
       payment: {
-        user_id: selectedUserId,
+        raw_user_id: selectedUserId,
         sku: targetSku,
+        funnel_stage: "checkout",
         dwell_seconds: 195,
         spec_backtracks: 0,
         pincode_checks: 0,
@@ -169,10 +150,13 @@ export default function App() {
         body: JSON.stringify(payloads[scenario]),
       });
       const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.detail || "Ingest failed");
+      }
       setLatestResult(data);
       await fetchDashboard();
     } catch (err) {
-      alert("Backend is waking up on Render (takes ~30s on first call). Please click again!");
+      alert(err.message || "Backend is waking up on Render (takes ~30s on first call). Please click again!");
     } finally {
       setLoading(false);
     }
@@ -180,9 +164,9 @@ export default function App() {
 
   const acceptRecoveryNudge = async () => {
     const actionId =
-      latestResult?.recovery_action?.id ||
-      latestResult?.action_id ||
-      dashboard.recovery_actions?.[0]?.id;
+      latestResult?.saved_recovery_action?.id ||
+      latestResult?.saved_recovery_action?.action_id ||
+      recoveries?.[0]?.id;
 
     if (!actionId) return;
     setRecovering(true);
@@ -201,9 +185,11 @@ export default function App() {
     }
   };
 
-  const { total_sessions = 0, high_friction_sessions = 0, recovered_carts = 0 } = dashboard.metrics || {};
+  const totalSessions = summary.total_sessions ?? sessions.length ?? 0;
+  const highFrictionSessions = summary.high_friction_sessions ?? 0;
+  const recoveredCarts = summary.recovered_sessions ?? 0;
   const recoveryRate =
-    high_friction_sessions > 0 ? Math.round((recovered_carts / high_friction_sessions) * 100) : 0;
+    highFrictionSessions > 0 ? Math.round((recoveredCarts / highFrictionSessions) * 100) : 0;
 
   const teamBadgeStyle = (team) => {
     if (team === "Ops & Payments") return { background: "#fee2e2", color: "#991b1b" };
@@ -211,7 +197,8 @@ export default function App() {
     return { background: "#dbeafe", color: "#1e40af" };
   };
 
-  const diagnosis = latestResult?.ai_diagnosis || latestResult?.diagnosis || latestResult;
+  const diagnosis = latestResult?.recovery || null;
+  const relatedFeedback = latestResult?.related_feedback || [];
   const activeProfile =
     SHOPPER_PROFILES.find((p) => p.id === selectedUserId) || SHOPPER_PROFILES[0];
 
@@ -267,15 +254,15 @@ export default function App() {
       <section style={styles.kpiGrid}>
         <div style={{ ...styles.kpiCard, background: t.cardBg, borderColor: t.border }}>
           <span style={{ ...styles.kpiLabel, color: t.muted }}>Total Sessions</span>
-          <strong style={{ ...styles.kpiValue, color: t.text }}>{total_sessions}</strong>
+          <strong style={{ ...styles.kpiValue, color: t.text }}>{totalSessions}</strong>
         </div>
         <div style={{ ...styles.kpiCard, background: t.cardBg, borderColor: t.border }}>
           <span style={{ ...styles.kpiLabel, color: t.muted }}>High-Friction Alerts</span>
-          <strong style={{ ...styles.kpiValue, color: "#d97706" }}>{high_friction_sessions}</strong>
+          <strong style={{ ...styles.kpiValue, color: "#d97706" }}>{highFrictionSessions}</strong>
         </div>
         <div style={{ ...styles.kpiCard, background: t.cardBg, borderColor: t.border }}>
           <span style={{ ...styles.kpiLabel, color: t.muted }}>Carts Recovered</span>
-          <strong style={{ ...styles.kpiValue, color: "#059669" }}>{recovered_carts}</strong>
+          <strong style={{ ...styles.kpiValue, color: "#059669" }}>{recoveredCarts}</strong>
         </div>
         <div style={{ ...styles.kpiCard, background: t.cardBg, borderColor: t.border }}>
           <span style={{ ...styles.kpiLabel, color: t.muted }}>Recovery Conversion</span>
@@ -521,7 +508,8 @@ export default function App() {
                     Owner: {diagnosis.target_team || "Product"}
                   </span>
                   <span style={{ ...styles.confText, color: t.muted }}>
-                    Confidence: {Math.round((diagnosis.confidence_score || 0.9) * 100)}%
+                    Score: {latestResult?.friction_score ?? "—"}/100 · Conf:{" "}
+                    {Math.round((diagnosis.confidence_score ?? 0.9) * 100)}%
                   </span>
                 </div>
 
@@ -539,6 +527,28 @@ export default function App() {
                   <span style={{ ...styles.fieldLabel, color: t.muted }}>Recommended Team Action</span>
                   <p style={{ ...styles.fieldVal, color: t.text }}>{diagnosis.recommended_action}</p>
                 </div>
+
+                {relatedFeedback.length > 0 && (
+                  <div style={{ marginTop: 8 }}>
+                    <span style={{ ...styles.fieldLabel, color: t.muted }}>Historical SKU Feedback</span>
+                    <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 6 }}>
+                      {relatedFeedback.map((fb, i) => (
+                        <div
+                          key={i}
+                          style={{
+                            fontSize: 12,
+                            padding: "6px 10px",
+                            borderRadius: 6,
+                            background: t.cardBg,
+                            border: `1px solid ${t.border}`,
+                          }}
+                        >
+                          <strong>[{fb.source || "Review"}]</strong> {fb.feedback_text}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 
@@ -564,15 +574,19 @@ export default function App() {
                     </tr>
                   </thead>
                   <tbody>
-                    {(dashboard.recovery_actions || []).slice(0, 6).map((act, idx) => (
+                    {recoveries.slice(0, 6).map((act, idx) => (
                       <tr key={act.id || idx} style={{ ...styles.tr, borderColor: t.border }}>
-                        <td style={styles.td}><strong>{act.sku || "SKU"}</strong></td>
+                        <td style={styles.td}>
+                          <strong>{act.sku || act.workflow_payload?.sku || "SKU"}</strong>
+                        </td>
                         <td style={styles.td}>
                           <span style={{ ...styles.teamPill, ...teamBadgeStyle(act.target_team) }}>
                             {act.target_team}
                           </span>
                         </td>
-                        <td style={{ ...styles.tdCode, color: t.muted }}>{act.workflow_trigger}</td>
+                        <td style={{ ...styles.tdCode, color: t.muted }}>
+                          {act.workflow_payload?.trigger || act.workflow_trigger || "NUDGE"}
+                        </td>
                         <td style={styles.td}>
                           <span
                             style={{
@@ -586,7 +600,7 @@ export default function App() {
                         </td>
                       </tr>
                     ))}
-                    {(!dashboard.recovery_actions || dashboard.recovery_actions.length === 0) && (
+                    {recoveries.length === 0 && (
                       <tr>
                         <td colSpan={4} style={{ ...styles.emptyTd, color: t.muted }}>No tickets routed yet.</td>
                       </tr>
@@ -609,7 +623,7 @@ export default function App() {
                     </tr>
                   </thead>
                   <tbody>
-                    {(dashboard.recent_sessions || []).slice(0, 5).map((s, idx) => (
+                    {sessions.slice(0, 5).map((s, idx) => (
                       <tr key={s.session_id || idx} style={{ ...styles.tr, borderColor: t.border }}>
                         <td style={{ ...styles.tdCode, color: t.muted }}>
                           {(s.anon_user_hash || "").slice(0, 12)}...
