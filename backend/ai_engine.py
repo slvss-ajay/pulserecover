@@ -1,4 +1,5 @@
 import os
+import time
 from dotenv import load_dotenv
 from google import genai
 from pydantic import BaseModel, Field
@@ -7,6 +8,10 @@ load_dotenv()
 
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
 client = genai.Client(api_key=GEMINI_API_KEY) if GEMINI_API_KEY else None
+
+# Lightweight in-memory TTL cache (zero external dependencies, fits Render 512MB RAM)
+DIAGNOSIS_CACHE: dict[str, tuple[float, dict]] = {}
+CACHE_TTL_SECONDS = 900  # 15 minutes
 
 
 class AIDiagnosis(BaseModel):
@@ -26,12 +31,26 @@ def analyze_journey_friction(
     fallback_friction_type: str,
     fallback_score: int,
 ) -> dict:
+    start_time = time.perf_counter()
     sku = session_metrics.get("sku") or product_info.get("sku") or "UNKNOWN"
     product_name = product_info.get("name") or sku
+
+    # Cap feedback items to top 4 so prompt tokens stay compact and fast
+    trimmed_feedback = related_feedback[:4]
     feedback_text = (
-        "; ".join([f"{r.get('source', 'feedback')}: {r.get('feedback_text', '')}" for r in related_feedback])
+        "; ".join([f"{r.get('source', 'feedback')}: {r.get('feedback_text', '')}" for r in trimmed_feedback])
         or "No prior customer feedback logged for this SKU."
     )
+
+    cache_key = f"{sku}:{fallback_friction_type}"
+    now = time.time()
+    if cache_key in DIAGNOSIS_CACHE:
+        expires_at, cached_result = DIAGNOSIS_CACHE[cache_key]
+        if now < expires_at:
+            result = dict(cached_result)
+            result["cache_hit"] = True
+            result["latency_ms"] = round((time.perf_counter() - start_time) * 1000, 2)
+            return result
 
     fallback_response = {
         "root_cause": f"Detected {fallback_friction_type} on {sku} from session hesitation and retry patterns.",
@@ -41,13 +60,16 @@ def analyze_journey_friction(
         "recommended_action": "Trigger automated recovery workflow and alert owning team.",
         "assisted_message": f"Need quick help completing your order for {sku}? Instant assistance is ready.",
         "workflow_trigger": f"AUTO_{fallback_friction_type.upper()}",
+        "cache_hit": False,
+        "used_fallback": True,
+        "latency_ms": round((time.perf_counter() - start_time) * 1000, 2),
     }
 
     if not client:
         return fallback_response
 
     prompt = f"""
-    Analyze this e-commerce session and write short, plain-English output for a live demo.
+    Analyze this e-commerce session and write short, plain-English output.
 
     STRICT STYLE RULES:
     - root_cause: Max 1 short sentence (under 18 words). State the exact problem clearly.
@@ -60,7 +82,7 @@ def analyze_journey_friction(
     Session Data:
     - SKU: {sku} ({product_name})
     - Product Info: {product_info}
-    - Initial Friction Type: {fallback_friction_type} (Score: {fallback_score}/100)
+    - Friction Type: {fallback_friction_type} (Score: {fallback_score}/100)
     - Session Metrics: {session_metrics}
     - Historical Feedback & Tickets: {feedback_text}
     """
@@ -74,8 +96,16 @@ def analyze_journey_friction(
                 "response_schema": AIDiagnosis,
             },
         )
-        parsed = AIDiagnosis.model_validate_json(response.text)
-        return parsed.model_dump()
+        parsed = AIDiagnosis.model_validate_json(response.text).model_dump()
+        parsed["cache_hit"] = False
+        parsed["used_fallback"] = False
+        parsed["latency_ms"] = round((time.perf_counter() - start_time) * 1000, 2)
+
+        if len(DIAGNOSIS_CACHE) >= 200:
+            DIAGNOSIS_CACHE.clear()
+        DIAGNOSIS_CACHE[cache_key] = (now + CACHE_TTL_SECONDS, parsed)
+        return parsed
     except Exception as exc:
         print(f"Gemini fallback triggered: {exc}")
+        fallback_response["latency_ms"] = round((time.perf_counter() - start_time) * 1000, 2)
         return fallback_response
