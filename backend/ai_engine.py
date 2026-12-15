@@ -41,10 +41,23 @@ def analyze_journey_friction(
     if not client:
         return fallback_response
 
-    prompt = f"""
-    You are an AI Customer Journey Friction & Recovery Analyst for an e-commerce platform.
-    Analyze the shopper's session metrics, the product attributes, and historical customer feedback/tickets for this SKU.
-    Connect *what* the shopper did with *why* it likely happened, and prescribe a practical recovery action.
+   prompt = f"""
+    Analyze this e-commerce session and write short, plain-English output for a live demo.
+    
+    STRICT STYLE RULES:
+    - root_cause: Max 1 short sentence (under 18 words). State the exact problem clearly.
+    - evidence_summary: Max 1 short sentence combining the live click behavior + past review/ticket.
+    - recommended_action: Max 1 short action sentence for the internal team.
+    - assisted_message: Max 1 friendly, helpful sentence shown to the shopper (no jargon).
+    - target_team: Choose ONLY one of: "Product", "Logistics", or "Ops & Payments".
+    - workflow_trigger: Short uppercase code like "SHOW_FIT_GUIDE", "SHOW_ETA_BREAKDOWN", or "RETRY_UPI_EXPRESS".
+
+    Session Data:
+    - SKU: {sku} ({product_name})
+    - Friction Type: {friction_type} (Score: {friction_score}/100)
+    - Dwell Seconds: {dwell_seconds}, Spec Toggles: {spec_backtracks}, Pincode Checks: {pincode_checks}, Payment Retries: {payment_retries}
+    - Historical Feedback: {feedback_context}
+    """
 
     Product Info: {product_info}
     Session Metrics: {session_metrics}
