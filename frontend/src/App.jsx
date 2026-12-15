@@ -3,9 +3,12 @@ import { useEffect, useState } from "react";
 const API_BASE = import.meta.env.VITE_API_BASE || "http://127.0.0.1:8000";
 
 const CATALOG = [
-  { sku: "SKU-101", name: "Apex Trail Running Shoes", price: "₹2,499", tag: "Missing Size Chart" },
-  { sku: "SKU-102", name: "PulseFit AMOLED Smartwatch", price: "₹3,999", tag: "6-Day Dispatch" },
-  { sku: "SKU-103", name: "AeroWeave Everyday Backpack", price: "₹1,499", tag: "UPI Checkout" },
+  { sku: "SKU-101", name: "Apex Trail Running Shoes", price: 2499, tag: "Missing Size Chart" },
+  { sku: "SKU-102", name: "PulseFit AMOLED Smartwatch", price: 3999, tag: "6-Day Dispatch" },
+  { sku: "SKU-103", name: "AeroWeave Everyday Backpack", price: 1499, tag: "UPI Checkout" },
+  { sku: "SKU-104", name: "SoundPulse ANC Wireless Earbuds", price: 1999, tag: "Fit & Charging" },
+  { sku: "SKU-105", name: "KeyCraft Mechanical Keyboard", price: 3499, tag: "Dispatch ETA" },
+  { sku: "SKU-106", name: "ErgoLift Aluminum Laptop Stand", price: 1299, tag: "Checkout Flow" },
 ];
 
 export default function App() {
@@ -13,6 +16,9 @@ export default function App() {
   const [sessions, setSessions] = useState([]);
   const [recoveries, setRecoveries] = useState([]);
   const [selectedSku, setSelectedSku] = useState("SKU-101");
+  const [cart, setCart] = useState([
+    { ...CATALOG[0], qty: 1 },
+  ]);
   const [analysis, setAnalysis] = useState(null);
   const [recovered, setRecovered] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -37,14 +43,34 @@ export default function App() {
     }
   }
 
+  function addToCart(product) {
+    setSelectedSku(product.sku);
+    setAnalysis(null);
+    setRecovered(false);
+    setCart((prev) => {
+      const existing = prev.find((item) => item.sku === product.sku);
+      if (existing) {
+        return prev.map((item) =>
+          item.sku === product.sku ? { ...item, qty: item.qty + 1 } : item
+        );
+      }
+      return [...prev, { ...product, qty: 1 }];
+    });
+  }
+
+  function removeFromCart(sku) {
+    setCart((prev) => prev.filter((item) => item.sku !== sku));
+  }
+
   async function simulateBehavior(preset) {
     setLoading(true);
     setRecovered(false);
+    const activeSku = cart[0]?.sku || selectedSku;
     try {
       const res = await fetch(`${API_BASE}/api/events/ingest`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...preset, sku: selectedSku }),
+        body: JSON.stringify({ ...preset, sku: activeSku }),
       });
       const data = await res.json();
       setAnalysis(data);
@@ -72,7 +98,9 @@ export default function App() {
     refreshAllData();
   }, []);
 
-  const currentProduct = CATALOG.find((p) => p.sku === selectedSku);
+  const currentProduct = CATALOG.find((p) => p.sku === selectedSku) || CATALOG[0];
+  const cartTotal = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+  const cartCount = cart.reduce((sum, item) => sum + item.qty, 0);
 
   return (
     <div style={{ minHeight: "100vh", background: "#0f172a", color: "#f8fafc", fontFamily: "system-ui, sans-serif", padding: "1.5rem" }}>
@@ -86,7 +114,7 @@ export default function App() {
             </p>
           </div>
           {summary && (
-            <div style={{ display: "flex", gap: "1rem" }}>
+            <div style={{ display: "flex", gap: "1rem", flexWrap: "wrap" }}>
               <div style={{ background: "#1e293b", padding: "0.6rem 1rem", borderRadius: "8px" }}>
                 <div style={{ fontSize: "0.75rem", color: "#94a3b8" }}>Total Sessions</div>
                 <strong style={{ fontSize: "1.3rem" }}>{summary.total_sessions}</strong>
@@ -103,47 +131,76 @@ export default function App() {
           )}
         </div>
 
-        {/* Split Screen: Left Storefront | Right AI Command Console */}
+        {/* Split Screen: Left Storefront & Cart | Right AI Command Console */}
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1.25fr", gap: "1.5rem" }}>
-          {/* LEFT PANE: STOREFRONT SANDBOX */}
+          {/* LEFT PANE: STOREFRONT & CART SANDBOX */}
           <div style={{ background: "#1e293b", borderRadius: "12px", padding: "1.5rem", border: "1px solid #334155" }}>
             <div style={{ fontSize: "0.8rem", textTransform: "uppercase", letterSpacing: "0.08em", color: "#38bdf8", marginBottom: "0.75rem" }}>
-              1. Live Shopper Storefront Sandbox
+              1. Live Shopper Storefront & Cart Sandbox
             </div>
 
             <label style={{ display: "block", fontSize: "0.85rem", color: "#cbd5e1", marginBottom: "0.4rem" }}>
-              Select Product in Cart:
+              Browse Catalog & Add Items to Cart:
             </label>
-            <select
-              value={selectedSku}
-              onChange={(e) => {
-                setSelectedSku(e.target.value);
-                setAnalysis(null);
-                setRecovered(false);
-              }}
-              style={{ width: "100%", padding: "0.6rem", borderRadius: "8px", background: "#0f172a", color: "#fff", border: "1px solid #475569", marginBottom: "1rem" }}
-            >
-              {CATALOG.map((item) => (
-                <option key={item.sku} value={item.sku}>
-                  {item.sku} — {item.name} ({item.price})
-                </option>
-              ))}
-            </select>
+            <div style={{ display: "flex", gap: "0.5rem", marginBottom: "1rem" }}>
+              <select
+                value={selectedSku}
+                onChange={(e) => {
+                  setSelectedSku(e.target.value);
+                  setAnalysis(null);
+                  setRecovered(false);
+                }}
+                style={{ flex: 1, padding: "0.6rem", borderRadius: "8px", background: "#0f172a", color: "#fff", border: "1px solid #475569" }}
+              >
+                {CATALOG.map((item) => (
+                  <option key={item.sku} value={item.sku}>
+                    {item.sku} — {item.name} (₹{item.price.toLocaleString("en-IN")})
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={() => addToCart(currentProduct)}
+                style={{ padding: "0.6rem 0.9rem", borderRadius: "8px", border: "none", background: "#22c55e", color: "#0f172a", fontWeight: "700", cursor: "pointer", whiteSpace: "nowrap" }}
+              >
+                + Add to Cart
+              </button>
+            </div>
 
+            {/* Active Cart Box */}
             <div style={{ background: "#0f172a", padding: "1rem", borderRadius: "10px", marginBottom: "1rem", border: "1px solid #334155" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <h3 style={{ margin: 0 }}>{currentProduct?.name}</h3>
-                <span style={{ background: "#334155", padding: "0.2rem 0.6rem", borderRadius: "999px", fontSize: "0.75rem" }}>
-                  {currentProduct?.tag}
-                </span>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.5rem" }}>
+                <strong style={{ fontSize: "0.95rem" }}>Shopping Cart ({cartCount} {cartCount === 1 ? "item" : "items"})</strong>
+                <span style={{ color: "#38bdf8", fontWeight: "bold" }}>₹{cartTotal.toLocaleString("en-IN")}</span>
               </div>
-              <p style={{ color: "#38bdf8", fontSize: "1.25rem", fontWeight: "bold", margin: "0.5rem 0 0" }}>
-                {currentProduct?.price}
-              </p>
+
+              {cart.length === 0 ? (
+                <div style={{ color: "#94a3b8", fontSize: "0.85rem" }}>Your cart is empty. Add an item above.</div>
+              ) : (
+                <div style={{ display: "grid", gap: "0.45rem" }}>
+                  {cart.map((item) => (
+                    <div key={item.sku} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "0.85rem", background: "#1e293b", padding: "0.45rem 0.65rem", borderRadius: "6px" }}>
+                      <div>
+                        <strong>{item.name}</strong> <span style={{ color: "#94a3b8" }}>× {item.qty}</span>
+                      </div>
+                      <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
+                        <span>₹{(item.price * item.qty).toLocaleString("en-IN")}</span>
+                        <button
+                          type="button"
+                          onClick={() => removeFromCart(item.sku)}
+                          style={{ background: "transparent", border: "1px solid #475569", color: "#f87171", borderRadius: "4px", padding: "0.1rem 0.4rem", cursor: "pointer", fontSize: "0.75rem" }}
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div style={{ fontSize: "0.85rem", color: "#94a3b8", marginBottom: "0.6rem" }}>
-              Click to simulate shopper friction behavior:
+              Simulate shopper friction on lead cart item ({cart[0]?.sku || currentProduct.sku}):
             </div>
             <div style={{ display: "grid", gap: "0.6rem" }}>
               <button
@@ -230,7 +287,7 @@ export default function App() {
 
             {!loading && !analysis && (
               <div style={{ padding: "2rem", textAlign: "center", color: "#94a3b8", border: "1px dashed #475569", borderRadius: "10px" }}>
-                Trigger a shopper behavior on the left storefront to inspect live friction scoring, cross-silo evidence, and AI recovery actions.
+                Add items to your cart and trigger a shopper behavior on the left to inspect live friction scoring, cross-silo evidence, and AI recovery actions.
               </div>
             )}
 
