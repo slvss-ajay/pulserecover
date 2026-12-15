@@ -4,17 +4,35 @@ const API_BASE = "https://pulserecover-api.onrender.com";
 
 const CATALOG = [
   { sku: "SKU-101", name: "Apex Trail Running Shoes", category: "Footwear", price: 3499, tag: "Sizing Sensitive" },
-  { sku: "SKU-102", name: "PulseFit AMOLED Smartwatch", category: "Wearables", price: 4999, tag: "Dispatch Watch" },
-  { sku: "SKU-103", name: "AeroSound ANC Earbuds", category: "Audio", price: 2499, tag: "UPI High-Traffic" },
-  { sku: "SKU-104", name: "UrbanFlex Commuter Backpack", category: "Bags", price: 1899, tag: "Zipper & Spec Check" },
+  { sku: "SKU-102", name: "PulseFit AMOLED Smartwatch", category: "Tech", price: 4999, tag: "Dispatch Watch" },
+  { sku: "SKU-103", name: "AeroSound ANC Earbuds", category: "Tech", price: 2499, tag: "UPI High-Traffic" },
+  { sku: "SKU-104", name: "UrbanFlex Commuter Backpack", category: "Lifestyle", price: 1899, tag: "Spec Check" },
   { sku: "SKU-105", name: "HydroPulse Insulated Flask", category: "Fitness", price: 899, tag: "Express Delivery" },
-  { sku: "SKU-106", name: "ErgoRest Mesh Office Chair", category: "Furniture", price: 8999, tag: "Assembly & ETA" },
+  { sku: "SKU-106", name: "ErgoRest Mesh Office Chair", category: "Home", price: 8999, tag: "Assembly & ETA" },
+  { sku: "SKU-107", name: "VoltCharge 65W GaN Adapter", category: "Tech", price: 1699, tag: "Voltage & Pin Check" },
+  { sku: "SKU-108", name: "CloudStep Recovery Slides", category: "Footwear", price: 1299, tag: "Fit & Width" },
+  { sku: "SKU-109", name: "PureBrew Pour-Over Kettle", category: "Home", price: 2799, tag: "COD / Delivery ETA" },
+  { sku: "SKU-110", name: "FlexCore Resistance Kit", category: "Fitness", price: 1499, tag: "Bundle Options" },
+  { sku: "SKU-111", name: "Nomad HardShell Cabin Bag", category: "Lifestyle", price: 4299, tag: "Cabin Size Rule" },
+  { sku: "SKU-112", name: "Lumina Desk Task Lamp", category: "Home", price: 2199, tag: "Color Temp Specs" },
+];
+
+const CATEGORIES = ["All", "Tech", "Footwear", "Lifestyle", "Fitness", "Home"];
+
+const SHOPPER_PROFILES = [
+  { id: "shopper_riya_01", label: "Riya (Fit & Size Buyer)", channel: "Mobile App" },
+  { id: "shopper_arjun_02", label: "Arjun (PIN & ETA Checker)", channel: "Web Browser" },
+  { id: "shopper_meera_03", label: "Meera (UPI Checkout)", channel: "Mobile Web" },
+  { id: "shopper_kabir_04", label: "Kabir (Repeat Cart)", channel: "Desktop" },
 ];
 
 export default function App() {
+  const [darkMode, setDarkMode] = useState(false);
+  const [selectedCategory, setSelectedCategory] = useState("All");
   const [selectedSku, setSelectedSku] = useState("SKU-101");
+  const [selectedUserId, setSelectedUserId] = useState(SHOPPER_PROFILES[0].id);
   const [cart, setCart] = useState([{ ...CATALOG[0], qty: 1 }]);
-  const [viewMode, setViewMode] = useState("all"); // "all" | "shopper" | "ops"
+  const [viewMode, setViewMode] = useState("all");
   const [loading, setLoading] = useState(false);
   const [recovering, setRecovering] = useState(false);
   const [latestResult, setLatestResult] = useState(null);
@@ -25,7 +43,12 @@ export default function App() {
     recovery_actions: [],
   });
 
-  const activeProduct = CATALOG.find((p) => p.sku === selectedSku) || CATALOG[0];
+  const t = darkMode ? themes.dark : themes.light;
+
+  const filteredCatalog =
+    selectedCategory === "All"
+      ? CATALOG
+      : CATALOG.filter((item) => item.category === selectedCategory);
 
   const fetchDashboard = async () => {
     try {
@@ -68,7 +91,7 @@ export default function App() {
 
     const payloads = {
       spec: {
-        user_id: "demo_shopper_01",
+        user_id: selectedUserId,
         sku: targetSku,
         dwell_seconds: 220,
         spec_backtracks: 6,
@@ -77,7 +100,7 @@ export default function App() {
         payment_error_code: null,
       },
       shipping: {
-        user_id: "demo_shopper_02",
+        user_id: selectedUserId,
         sku: targetSku,
         dwell_seconds: 155,
         spec_backtracks: 0,
@@ -86,7 +109,7 @@ export default function App() {
         payment_error_code: null,
       },
       payment: {
-        user_id: "demo_shopper_03",
+        user_id: selectedUserId,
         sku: targetSku,
         dwell_seconds: 195,
         spec_backtracks: 0,
@@ -146,10 +169,11 @@ export default function App() {
   };
 
   const diagnosis = latestResult?.ai_diagnosis || latestResult?.diagnosis || latestResult;
+  const activeProfile =
+    SHOPPER_PROFILES.find((p) => p.id === selectedUserId) || SHOPPER_PROFILES[0];
 
   return (
-    <div style={styles.page}>
-      {/* Top Navigation & View Switcher */}
+    <div style={{ ...styles.page, background: t.pageBg, color: t.text }}>
       <header style={styles.header}>
         <div>
           <div style={styles.brandRow}>
@@ -157,71 +181,128 @@ export default function App() {
             <h1 style={styles.title}>PulseRecover AI</h1>
             <span style={styles.livePill}>LIVE CLOUD</span>
           </div>
-          <p style={styles.subtitle}>
+          <p style={{ ...styles.subtitle, color: t.muted }}>
             Real-Time E-Commerce Journey Friction Detection & Autonomous Cart Recovery
           </p>
         </div>
 
-        <div style={styles.viewSwitcher}>
-          {[
-            { id: "all", label: "Command Center" },
-            { id: "shopper", label: "Shopper View" },
-            { id: "ops", label: "Retailer Ops" },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setViewMode(tab.id)}
-              style={{
-                ...styles.switchBtn,
-                ...(viewMode === tab.id ? styles.switchBtnActive : {}),
-              }}
-            >
-              {tab.label}
-            </button>
-          ))}
+        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+          <button
+            onClick={() => setDarkMode((prev) => !prev)}
+            style={{
+              ...styles.themeBtn,
+              background: t.cardBg,
+              color: t.text,
+              borderColor: t.border,
+            }}
+          >
+            {darkMode ? "Light Mode" : "Dark Mode"}
+          </button>
+
+          <div style={{ ...styles.viewSwitcher, background: t.switcherBg }}>
+            {[
+              { id: "all", label: "Command Center" },
+              { id: "shopper", label: "Shopper View" },
+              { id: "ops", label: "Retailer Ops" },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                onClick={() => setViewMode(tab.id)}
+                style={{
+                  ...styles.switchBtn,
+                  color: viewMode === tab.id ? t.text : t.muted,
+                  background: viewMode === tab.id ? t.cardBg : "transparent",
+                }}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
         </div>
       </header>
 
-      {/* Executive KPI Strip */}
       <section style={styles.kpiGrid}>
-        <div style={styles.kpiCard}>
-          <span style={styles.kpiLabel}>Total Sessions</span>
-          <strong style={styles.kpiValue}>{total_sessions}</strong>
+        <div style={{ ...styles.kpiCard, background: t.cardBg, borderColor: t.border }}>
+          <span style={{ ...styles.kpiLabel, color: t.muted }}>Total Sessions</span>
+          <strong style={{ ...styles.kpiValue, color: t.text }}>{total_sessions}</strong>
         </div>
-        <div style={styles.kpiCard}>
-          <span style={styles.kpiLabel}>High-Friction Alerts</span>
+        <div style={{ ...styles.kpiCard, background: t.cardBg, borderColor: t.border }}>
+          <span style={{ ...styles.kpiLabel, color: t.muted }}>High-Friction Alerts</span>
           <strong style={{ ...styles.kpiValue, color: "#d97706" }}>{high_friction_sessions}</strong>
         </div>
-        <div style={styles.kpiCard}>
-          <span style={styles.kpiLabel}>Carts Recovered</span>
+        <div style={{ ...styles.kpiCard, background: t.cardBg, borderColor: t.border }}>
+          <span style={{ ...styles.kpiLabel, color: t.muted }}>Carts Recovered</span>
           <strong style={{ ...styles.kpiValue, color: "#059669" }}>{recovered_carts}</strong>
         </div>
-        <div style={styles.kpiCard}>
-          <span style={styles.kpiLabel}>Recovery Conversion</span>
-          <strong style={{ ...styles.kpiValue, color: "#2563eb" }}>{recoveryRate}%</strong>
+        <div style={{ ...styles.kpiCard, background: t.cardBg, borderColor: t.border }}>
+          <span style={{ ...styles.kpiLabel, color: t.muted }}>Recovery Conversion</span>
+          <strong style={{ ...styles.kpiValue, color: "#3b82f6" }}>{recoveryRate}%</strong>
         </div>
       </section>
 
-      {/* Main Split Workspace */}
       <main
         style={{
           ...styles.mainGrid,
           gridTemplateColumns: viewMode === "all" ? "1.05fr 1fr" : "1fr",
         }}
       >
-        {/* LEFT COLUMN: SHOPPER STOREFRONT & ACTION TRIGGERS */}
         {(viewMode === "all" || viewMode === "shopper") && (
-          <section style={styles.panel}>
+          <section style={{ ...styles.panel, background: t.cardBg, borderColor: t.border }}>
             <div style={styles.panelHeader}>
               <h2 style={styles.panelTitle}>1. Shopper Storefront & Friction Triggers</h2>
-              <span style={styles.badgeNeutral}>
+              <span style={{ ...styles.badgeNeutral, background: t.softBg, color: t.text }}>
                 Cart: {totalItems} {totalItems === 1 ? "item" : "items"} · ₹{totalAmount.toLocaleString("en-IN")}
               </span>
             </div>
 
-            {/* Product Selector */}
+            <div style={{ ...styles.userBar, background: t.softBg, borderColor: t.border }}>
+              <div>
+                <div style={{ fontSize: 11, fontWeight: 700, color: t.muted, textTransform: "uppercase" }}>
+                  Active Shopper Persona
+                </div>
+                <div style={{ fontSize: 13, fontWeight: 600, marginTop: 2 }}>
+                  {activeProfile.label} · <span style={{ color: t.muted }}>{activeProfile.channel}</span>
+                </div>
+              </div>
+              <select
+                value={selectedUserId}
+                onChange={(e) => setSelectedUserId(e.target.value)}
+                style={{
+                  ...styles.selectBox,
+                  background: t.cardBg,
+                  color: t.text,
+                  borderColor: t.border,
+                }}
+              >
+                {SHOPPER_PROFILES.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div style={styles.catRow}>
+              {CATEGORIES.map((cat) => {
+                const active = selectedCategory === cat;
+                return (
+                  <button
+                    key={cat}
+                    onClick={() => setSelectedCategory(cat)}
+                    style={{
+                      ...styles.catPill,
+                      background: active ? "#2563eb" : t.softBg,
+                      color: active ? "#ffffff" : t.muted,
+                    }}
+                  >
+                    {cat}
+                  </button>
+                );
+              })}
+            </div>
+
             <div style={styles.skuGrid}>
-              {CATALOG.map((item) => {
+              {filteredCatalog.map((item) => {
                 const isSelected = item.sku === selectedSku;
                 return (
                   <div
@@ -229,14 +310,15 @@ export default function App() {
                     onClick={() => setSelectedSku(item.sku)}
                     style={{
                       ...styles.skuCard,
-                      ...(isSelected ? styles.skuCardActive : {}),
+                      background: isSelected ? t.activeCardBg : t.softBg,
+                      borderColor: isSelected ? "#2563eb" : t.border,
                     }}
                   >
                     <div style={styles.skuTop}>
                       <span style={styles.skuCode}>{item.sku}</span>
-                      <span style={styles.skuTag}>{item.tag}</span>
+                      <span style={{ ...styles.skuTag, color: t.muted }}>{item.tag}</span>
                     </div>
-                    <div style={styles.skuName}>{item.name}</div>
+                    <div style={{ ...styles.skuName, color: t.text }}>{item.name}</div>
                     <div style={styles.skuBottom}>
                       <span style={styles.skuPrice}>₹{item.price.toLocaleString("en-IN")}</span>
                       <button
@@ -244,7 +326,7 @@ export default function App() {
                           e.stopPropagation();
                           addToCart(item);
                         }}
-                        style={styles.addBtn}
+                        style={{ ...styles.addBtn, background: darkMode ? "#2563eb" : "#0f172a" }}
                       >
                         + Add
                       </button>
@@ -254,26 +336,31 @@ export default function App() {
               })}
             </div>
 
-            {/* Active Cart Strip */}
-            <div style={styles.cartBox}>
+            <div style={{ ...styles.cartBox, background: t.softBg, borderColor: t.border }}>
               <div style={styles.cartHeader}>
                 <strong>Active Cart ({totalItems})</strong>
-                <span style={{ color: "#475569", fontSize: 13 }}>
-                  Friction tests target: <strong>{cart.length > 0 ? cart[cart.length - 1].sku : selectedSku}</strong>
+                <span style={{ color: t.muted, fontSize: 12 }}>
+                  Target SKU: <strong>{cart.length > 0 ? cart[cart.length - 1].sku : selectedSku}</strong>
                 </span>
               </div>
               {cart.length === 0 ? (
-                <p style={styles.emptyText}>Cart is empty. Add any SKU above to test.</p>
+                <p style={{ ...styles.emptyText, color: t.muted }}>Cart is empty. Add any item above to test.</p>
               ) : (
                 <div style={styles.cartList}>
                   {cart.map((item) => (
-                    <div key={item.sku} style={styles.cartRow}>
+                    <div
+                      key={item.sku}
+                      style={{ ...styles.cartRow, background: t.cardBg, borderColor: t.border }}
+                    >
                       <span>
                         <strong>{item.name}</strong> ({item.sku}) × {item.qty}
                       </span>
                       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                         <span>₹{(item.price * item.qty).toLocaleString("en-IN")}</span>
-                        <button onClick={() => removeFromCart(item.sku)} style={styles.removeBtn}>
+                        <button
+                          onClick={() => removeFromCart(item.sku)}
+                          style={{ ...styles.removeBtn, color: t.muted, borderColor: t.border }}
+                        >
                           Remove
                         </button>
                       </div>
@@ -283,48 +370,69 @@ export default function App() {
               )}
             </div>
 
-            {/* High-Contrast Action Buttons */}
             <div style={styles.actionBlock}>
-              <div style={styles.actionHeading}>Simulate Live Shopper Hesitation</div>
+              <div style={{ ...styles.actionHeading, color: t.muted }}>Simulate Live Shopper Hesitation</div>
               <div style={styles.triggerGrid}>
                 <button
                   disabled={loading}
                   onClick={() => triggerFriction("spec")}
-                  style={{ ...styles.triggerBtn, borderLeft: "4px solid #2563eb" }}
+                  style={{
+                    ...styles.triggerBtn,
+                    background: t.cardBg,
+                    borderColor: t.border,
+                    borderLeft: "4px solid #2563eb",
+                  }}
                 >
-                  <span style={styles.triggerTitle}>Toggle Size & Specs 6x</span>
-                  <span style={styles.triggerSub}>Triggers Spec / Fit Confusion</span>
+                  <span style={{ ...styles.triggerTitle, color: t.text }}>Toggle Size & Specs 6x</span>
+                  <span style={{ ...styles.triggerSub, color: t.muted }}>Triggers Spec / Fit Confusion</span>
                 </button>
 
                 <button
                   disabled={loading}
                   onClick={() => triggerFriction("shipping")}
-                  style={{ ...styles.triggerBtn, borderLeft: "4px solid #d97706" }}
+                  style={{
+                    ...styles.triggerBtn,
+                    background: t.cardBg,
+                    borderColor: t.border,
+                    borderLeft: "4px solid #d97706",
+                  }}
                 >
-                  <span style={styles.triggerTitle}>Re-check Delivery Pincode 5x</span>
-                  <span style={styles.triggerSub}>Triggers Shipping / ETA Shock</span>
+                  <span style={{ ...styles.triggerTitle, color: t.text }}>Re-check Delivery Pincode 5x</span>
+                  <span style={{ ...styles.triggerSub, color: t.muted }}>Triggers Shipping / ETA Shock</span>
                 </button>
 
                 <button
                   disabled={loading}
                   onClick={() => triggerFriction("payment")}
-                  style={{ ...styles.triggerBtn, borderLeft: "4px solid #dc2626" }}
+                  style={{
+                    ...styles.triggerBtn,
+                    background: t.cardBg,
+                    borderColor: t.border,
+                    borderLeft: "4px solid #dc2626",
+                  }}
                 >
-                  <span style={styles.triggerTitle}>Retry UPI Payment 3x</span>
-                  <span style={styles.triggerSub}>Triggers Gateway Timeout Alert</span>
+                  <span style={{ ...styles.triggerTitle, color: t.text }}>Retry UPI Payment 3x</span>
+                  <span style={{ ...styles.triggerSub, color: t.muted }}>Triggers Gateway Timeout Alert</span>
                 </button>
               </div>
               {loading && <div style={styles.loadingBar}>Analyzing session & joining historical SKU feedback...</div>}
             </div>
 
-            {/* Live AI Recovery Nudge Card */}
             {diagnosis?.assisted_message && (
-              <div style={styles.nudgeCard}>
-                <div style={styles.nudgeHeader}>
+              <div
+                style={{
+                  ...styles.nudgeCard,
+                  background: darkMode ? "#172554" : "linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%)",
+                  borderColor: darkMode ? "#1d4ed8" : "#93c5fd",
+                }}
+              >
+                <div style={{ ...styles.nudgeHeader, color: darkMode ? "#93c5fd" : "#1e40af" }}>
                   <span>Live AI Shopper Assistant</span>
-                  <span style={styles.nudgeCode}>{diagnosis.workflow_trigger || "INSTANT_HELP"}</span>
+                  <span style={{ ...styles.nudgeCode, background: t.cardBg, color: t.text }}>
+                    {diagnosis.workflow_trigger || "INSTANT_HELP"}
+                  </span>
                 </div>
-                <p style={styles.nudgeText}>{diagnosis.assisted_message}</p>
+                <p style={{ ...styles.nudgeText, color: t.text }}>{diagnosis.assisted_message}</p>
                 <div style={styles.nudgeActions}>
                   <button
                     disabled={recovering}
@@ -340,9 +448,8 @@ export default function App() {
           </section>
         )}
 
-        {/* RIGHT COLUMN: AI AUTOPSY & RETAILER OPS QUEUE */}
         {(viewMode === "all" || viewMode === "ops") && (
-          <section style={styles.panel}>
+          <section style={{ ...styles.panel, background: t.cardBg, borderColor: t.border }}>
             <div style={styles.panelHeader}>
               <h2 style={styles.panelTitle}>2. AI Root-Cause Autopsy & Team Routing</h2>
               {diagnosis && (
@@ -361,66 +468,68 @@ export default function App() {
             </div>
 
             {!diagnosis ? (
-              <div style={styles.placeholderBox}>
+              <div style={{ ...styles.placeholderBox, background: t.softBg, borderColor: t.border, color: t.muted }}>
                 Click any friction button on the left to watch Gemini correlate live clicks with customer reviews and auto-route a team ticket.
               </div>
             ) : (
-              <div style={styles.autopsyCard}>
+              <div style={{ ...styles.autopsyCard, background: t.softBg, borderColor: t.border }}>
                 <div style={styles.autopsyTop}>
                   <span style={{ ...styles.teamPill, ...teamBadgeStyle(diagnosis.target_team) }}>
                     Owner: {diagnosis.target_team || "Product"}
                   </span>
-                  <span style={styles.confText}>
+                  <span style={{ ...styles.confText, color: t.muted }}>
                     Confidence: {Math.round((diagnosis.confidence_score || 0.9) * 100)}%
                   </span>
                 </div>
 
                 <div style={styles.autopsyRow}>
-                  <span style={styles.fieldLabel}>Root Cause</span>
-                  <p style={styles.fieldVal}>{diagnosis.root_cause}</p>
+                  <span style={{ ...styles.fieldLabel, color: t.muted }}>Root Cause</span>
+                  <p style={{ ...styles.fieldVal, color: t.text }}>{diagnosis.root_cause}</p>
                 </div>
 
                 <div style={styles.autopsyRow}>
-                  <span style={styles.fieldLabel}>Cross-Silo Evidence</span>
-                  <p style={styles.fieldVal}>{diagnosis.evidence_summary}</p>
+                  <span style={{ ...styles.fieldLabel, color: t.muted }}>Cross-Silo Evidence</span>
+                  <p style={{ ...styles.fieldVal, color: t.text }}>{diagnosis.evidence_summary}</p>
                 </div>
 
                 <div style={styles.autopsyRow}>
-                  <span style={styles.fieldLabel}>Recommended Team Action</span>
-                  <p style={styles.fieldVal}>{diagnosis.recommended_action}</p>
+                  <span style={{ ...styles.fieldLabel, color: t.muted }}>Recommended Team Action</span>
+                  <p style={{ ...styles.fieldVal, color: t.text }}>{diagnosis.recommended_action}</p>
                 </div>
               </div>
             )}
 
-            {/* Routed Action Queue */}
             <div style={{ marginTop: 18 }}>
               <div style={styles.panelHeader}>
                 <h3 style={styles.subPanelTitle}>3. Routed Operations Ticket Queue</h3>
-                <button onClick={fetchDashboard} style={styles.refreshBtn}>
+                <button
+                  onClick={fetchDashboard}
+                  style={{ ...styles.refreshBtn, background: t.softBg, color: t.text, borderColor: t.border }}
+                >
                   Refresh
                 </button>
               </div>
 
-              <div style={styles.tableWrap}>
+              <div style={{ ...styles.tableWrap, borderColor: t.border }}>
                 <table style={styles.table}>
                   <thead>
                     <tr>
-                      <th style={styles.th}>SKU</th>
-                      <th style={styles.th}>Team</th>
-                      <th style={styles.th}>Workflow</th>
-                      <th style={styles.th}>Status</th>
+                      <th style={{ ...styles.th, background: t.softBg, color: t.muted, borderColor: t.border }}>SKU</th>
+                      <th style={{ ...styles.th, background: t.softBg, color: t.muted, borderColor: t.border }}>Team</th>
+                      <th style={{ ...styles.th, background: t.softBg, color: t.muted, borderColor: t.border }}>Workflow</th>
+                      <th style={{ ...styles.th, background: t.softBg, color: t.muted, borderColor: t.border }}>Status</th>
                     </tr>
                   </thead>
                   <tbody>
                     {(dashboard.recovery_actions || []).slice(0, 6).map((act, idx) => (
-                      <tr key={act.id || idx} style={styles.tr}>
+                      <tr key={act.id || idx} style={{ ...styles.tr, borderColor: t.border }}>
                         <td style={styles.td}><strong>{act.sku || "SKU"}</strong></td>
                         <td style={styles.td}>
                           <span style={{ ...styles.teamPill, ...teamBadgeStyle(act.target_team) }}>
                             {act.target_team}
                           </span>
                         </td>
-                        <td style={styles.tdCode}>{act.workflow_trigger}</td>
+                        <td style={{ ...styles.tdCode, color: t.muted }}>{act.workflow_trigger}</td>
                         <td style={styles.td}>
                           <span
                             style={{
@@ -436,7 +545,7 @@ export default function App() {
                     ))}
                     {(!dashboard.recovery_actions || dashboard.recovery_actions.length === 0) && (
                       <tr>
-                        <td colSpan={4} style={styles.emptyTd}>No tickets routed yet.</td>
+                        <td colSpan={4} style={{ ...styles.emptyTd, color: t.muted }}>No tickets routed yet.</td>
                       </tr>
                     )}
                   </tbody>
@@ -444,23 +553,24 @@ export default function App() {
               </div>
             </div>
 
-            {/* Anonymized Session Audit Log */}
             <div style={{ marginTop: 18 }}>
               <h3 style={styles.subPanelTitle}>4. Live Anonymized Sessions (SHA-256 Zero-PII)</h3>
-              <div style={styles.tableWrap}>
+              <div style={{ ...styles.tableWrap, borderColor: t.border }}>
                 <table style={styles.table}>
                   <thead>
                     <tr>
-                      <th style={styles.th}>User Hash</th>
-                      <th style={styles.th}>SKU</th>
-                      <th style={styles.th}>Friction</th>
-                      <th style={styles.th}>Risk</th>
+                      <th style={{ ...styles.th, background: t.softBg, color: t.muted, borderColor: t.border }}>User Hash</th>
+                      <th style={{ ...styles.th, background: t.softBg, color: t.muted, borderColor: t.border }}>SKU</th>
+                      <th style={{ ...styles.th, background: t.softBg, color: t.muted, borderColor: t.border }}>Friction</th>
+                      <th style={{ ...styles.th, background: t.softBg, color: t.muted, borderColor: t.border }}>Risk</th>
                     </tr>
                   </thead>
                   <tbody>
                     {(dashboard.recent_sessions || []).slice(0, 5).map((s, idx) => (
-                      <tr key={s.session_id || idx} style={styles.tr}>
-                        <td style={styles.tdCode}>{(s.anon_user_hash || "").slice(0, 12)}...</td>
+                      <tr key={s.session_id || idx} style={{ ...styles.tr, borderColor: t.border }}>
+                        <td style={{ ...styles.tdCode, color: t.muted }}>
+                          {(s.anon_user_hash || "").slice(0, 12)}...
+                        </td>
                         <td style={styles.td}>{s.sku}</td>
                         <td style={styles.td}>{s.friction_type}</td>
                         <td style={styles.td}><strong>{s.friction_score}/100</strong></td>
@@ -477,13 +587,35 @@ export default function App() {
   );
 }
 
+const themes = {
+  light: {
+    pageBg: "#f1f5f9",
+    cardBg: "#ffffff",
+    softBg: "#f8fafc",
+    activeCardBg: "#eff6ff",
+    switcherBg: "#e2e8f0",
+    border: "#e2e8f0",
+    text: "#0f172a",
+    muted: "#475569",
+  },
+  dark: {
+    pageBg: "#0b1120",
+    cardBg: "#111827",
+    softBg: "#1e293b",
+    activeCardBg: "#172554",
+    switcherBg: "#1e293b",
+    border: "#334155",
+    text: "#f8fafc",
+    muted: "#94a3b8",
+  },
+};
+
 const styles = {
   page: {
     fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
-    background: "#f1f5f9",
-    color: "#0f172a",
     minHeight: "100vh",
     padding: "20px 24px",
+    transition: "background 0.2s ease, color 0.2s ease",
   },
   header: {
     display: "flex",
@@ -504,28 +636,28 @@ const styles = {
     padding: "3px 8px",
     borderRadius: 999,
   },
-  subtitle: { margin: "4px 0 0", fontSize: 13, color: "#475569" },
+  subtitle: { margin: "4px 0 0", fontSize: 13 },
+  themeBtn: {
+    border: "1px solid",
+    borderRadius: 9,
+    padding: "7px 12px",
+    fontSize: 12,
+    fontWeight: 700,
+    cursor: "pointer",
+  },
   viewSwitcher: {
     display: "flex",
-    background: "#e2e8f0",
     padding: 4,
     borderRadius: 10,
     gap: 4,
   },
   switchBtn: {
     border: "none",
-    background: "transparent",
     padding: "7px 14px",
     borderRadius: 7,
     fontSize: 13,
     fontWeight: 600,
-    color: "#475569",
     cursor: "pointer",
-  },
-  switchBtnActive: {
-    background: "#ffffff",
-    color: "#0f172a",
-    boxShadow: "0 1px 3px rgba(0,0,0,0.1)",
   },
   kpiGrid: {
     display: "grid",
@@ -534,23 +666,20 @@ const styles = {
     marginBottom: 18,
   },
   kpiCard: {
-    background: "#ffffff",
     padding: "14px 18px",
     borderRadius: 12,
-    border: "1px solid #e2e8f0",
+    border: "1px solid",
     display: "flex",
     flexDirection: "column",
     gap: 4,
   },
-  kpiLabel: { fontSize: 12, fontWeight: 600, color: "#64748b", textTransform: "uppercase" },
-  kpiValue: { fontSize: 26, fontWeight: 800, color: "#0f172a" },
+  kpiLabel: { fontSize: 12, fontWeight: 600, textTransform: "uppercase" },
+  kpiValue: { fontSize: 26, fontWeight: 800 },
   mainGrid: { display: "grid", gap: 18, alignItems: "start" },
   panel: {
-    background: "#ffffff",
     borderRadius: 14,
-    border: "1px solid #e2e8f0",
+    border: "1px solid",
     padding: 18,
-    boxShadow: "0 1px 3px rgba(15,23,42,0.04)",
   },
   panelHeader: {
     display: "flex",
@@ -560,14 +689,40 @@ const styles = {
     gap: 8,
   },
   panelTitle: { margin: 0, fontSize: 16, fontWeight: 700 },
-  subPanelTitle: { margin: "0 0 8px", fontSize: 14, fontWeight: 700, color: "#1e293b" },
+  subPanelTitle: { margin: "0 0 8px", fontSize: 14, fontWeight: 700 },
   badgeNeutral: {
-    background: "#f1f5f9",
-    color: "#334155",
     padding: "5px 10px",
     borderRadius: 8,
     fontSize: 12,
     fontWeight: 600,
+  },
+  userBar: {
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 10,
+    padding: "10px 12px",
+    borderRadius: 10,
+    border: "1px solid",
+    marginBottom: 12,
+  },
+  selectBox: {
+    padding: "6px 10px",
+    borderRadius: 8,
+    border: "1px solid",
+    fontSize: 12,
+    fontWeight: 600,
+    cursor: "pointer",
+  },
+  catRow: { display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 12 },
+  catPill: {
+    border: "none",
+    borderRadius: 999,
+    padding: "5px 11px",
+    fontSize: 12,
+    fontWeight: 600,
+    cursor: "pointer",
   },
   skuGrid: {
     display: "grid",
@@ -576,26 +731,19 @@ const styles = {
     marginBottom: 14,
   },
   skuCard: {
-    border: "1px solid #e2e8f0",
+    border: "1px solid",
     borderRadius: 10,
     padding: 10,
     cursor: "pointer",
-    background: "#f8fafc",
     transition: "all 0.15s ease",
   },
-  skuCardActive: {
-    borderColor: "#2563eb",
-    background: "#eff6ff",
-    boxShadow: "0 0 0 2px rgba(37,99,235,0.15)",
-  },
   skuTop: { display: "flex", justifyContent: "space-between", fontSize: 11, marginBottom: 4 },
-  skuCode: { fontWeight: 700, color: "#2563eb" },
-  skuTag: { color: "#64748b", fontWeight: 500 },
-  skuName: { fontSize: 13, fontWeight: 600, marginBottom: 8, color: "#0f172a" },
+  skuCode: { fontWeight: 700, color: "#3b82f6" },
+  skuTag: { fontWeight: 500 },
+  skuName: { fontSize: 13, fontWeight: 600, marginBottom: 8 },
   skuBottom: { display: "flex", justifyContent: "space-between", alignItems: "center" },
   skuPrice: { fontWeight: 700, fontSize: 13 },
   addBtn: {
-    background: "#0f172a",
     color: "#ffffff",
     border: "none",
     borderRadius: 6,
@@ -605,8 +753,7 @@ const styles = {
     cursor: "pointer",
   },
   cartBox: {
-    background: "#f8fafc",
-    border: "1px solid #e2e8f0",
+    border: "1px solid",
     borderRadius: 10,
     padding: 12,
     marginBottom: 14,
@@ -624,37 +771,34 @@ const styles = {
     justifyContent: "space-between",
     alignItems: "center",
     fontSize: 13,
-    background: "#ffffff",
     padding: "6px 10px",
     borderRadius: 6,
-    border: "1px solid #e2e8f0",
+    border: "1px solid",
   },
   removeBtn: {
     background: "transparent",
-    border: "1px solid #cbd5e1",
+    border: "1px solid",
     borderRadius: 5,
     padding: "2px 8px",
     fontSize: 11,
     cursor: "pointer",
-    color: "#64748b",
   },
-  emptyText: { margin: 0, fontSize: 12, color: "#64748b" },
+  emptyText: { margin: 0, fontSize: 12 },
   actionBlock: { marginBottom: 14 },
-  actionHeading: { fontSize: 12, fontWeight: 700, color: "#475569", marginBottom: 8, textTransform: "uppercase" },
+  actionHeading: { fontSize: 12, fontWeight: 700, marginBottom: 8, textTransform: "uppercase" },
   triggerGrid: { display: "grid", gridTemplateColumns: "1fr", gap: 8 },
   triggerBtn: {
     display: "flex",
     flexDirection: "column",
     alignItems: "flex-start",
-    background: "#ffffff",
-    border: "1px solid #cbd5e1",
+    border: "1px solid",
     borderRadius: 10,
     padding: "10px 14px",
     cursor: "pointer",
     textAlign: "left",
   },
-  triggerTitle: { fontSize: 14, fontWeight: 700, color: "#0f172a" },
-  triggerSub: { fontSize: 12, color: "#64748b", marginTop: 2 },
+  triggerTitle: { fontSize: 14, fontWeight: 700 },
+  triggerSub: { fontSize: 12, marginTop: 2 },
   loadingBar: {
     marginTop: 8,
     background: "#eff6ff",
@@ -665,8 +809,7 @@ const styles = {
     fontWeight: 600,
   },
   nudgeCard: {
-    background: "linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%)",
-    border: "1px solid #93c5fd",
+    border: "1px solid",
     borderRadius: 12,
     padding: 14,
   },
@@ -675,11 +818,10 @@ const styles = {
     justifyContent: "space-between",
     fontSize: 12,
     fontWeight: 700,
-    color: "#1e40af",
     marginBottom: 6,
   },
-  nudgeCode: { background: "#ffffff", padding: "2px 8px", borderRadius: 6, fontFamily: "monospace" },
-  nudgeText: { margin: "0 0 12px", fontSize: 14, fontWeight: 600, color: "#0f172a", lineHeight: 1.45 },
+  nudgeCode: { padding: "2px 8px", borderRadius: 6, fontFamily: "monospace" },
+  nudgeText: { margin: "0 0 12px", fontSize: 14, fontWeight: 600, lineHeight: 1.45 },
   nudgeActions: { display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" },
   acceptBtn: {
     background: "#059669",
@@ -701,17 +843,14 @@ const styles = {
   },
   speedBadge: { padding: "4px 10px", borderRadius: 999, fontSize: 11, fontWeight: 700 },
   placeholderBox: {
-    background: "#f8fafc",
-    border: "1px dashed #cbd5e1",
+    border: "1px dashed",
     borderRadius: 10,
     padding: 20,
     textAlign: "center",
-    color: "#64748b",
     fontSize: 13,
   },
   autopsyCard: {
-    background: "#f8fafc",
-    border: "1px solid #e2e8f0",
+    border: "1px solid",
     borderRadius: 12,
     padding: 14,
   },
@@ -727,32 +866,29 @@ const styles = {
     fontSize: 11,
     fontWeight: 700,
   },
-  confText: { fontSize: 12, fontWeight: 600, color: "#475569" },
+  confText: { fontSize: 12, fontWeight: 600 },
   autopsyRow: { marginBottom: 10 },
-  fieldLabel: { fontSize: 11, fontWeight: 700, textTransform: "uppercase", color: "#64748b" },
-  fieldVal: { margin: "3px 0 0", fontSize: 13, color: "#0f172a", lineHeight: 1.45 },
+  fieldLabel: { fontSize: 11, fontWeight: 700, textTransform: "uppercase" },
+  fieldVal: { margin: "3px 0 0", fontSize: 13, lineHeight: 1.45 },
   refreshBtn: {
-    background: "#f1f5f9",
-    border: "1px solid #cbd5e1",
+    border: "1px solid",
     borderRadius: 6,
     padding: "4px 10px",
     fontSize: 12,
     fontWeight: 600,
     cursor: "pointer",
   },
-  tableWrap: { overflowX: "auto", border: "1px solid #e2e8f0", borderRadius: 8 },
+  tableWrap: { overflowX: "auto", border: "1px solid", borderRadius: 8 },
   table: { width: "100%", borderCollapse: "collapse", fontSize: 12 },
   th: {
     textAlign: "left",
     padding: "8px 10px",
-    background: "#f8fafc",
-    borderBottom: "1px solid #e2e8f0",
-    color: "#475569",
+    borderBottom: "1px solid",
     fontWeight: 700,
   },
-  tr: { borderBottom: "1px solid #f1f5f9" },
+  tr: { borderBottom: "1px solid" },
   td: { padding: "8px 10px" },
-  tdCode: { padding: "8px 10px", fontFamily: "monospace", fontSize: 11, color: "#334155" },
+  tdCode: { padding: "8px 10px", fontFamily: "monospace", fontSize: 11 },
   statusPill: { padding: "2px 8px", borderRadius: 999, fontSize: 11, fontWeight: 700 },
-  emptyTd: { padding: 12, textAlign: "center", color: "#64748b" },
+  emptyTd: { padding: 12, textAlign: "center" },
 };
