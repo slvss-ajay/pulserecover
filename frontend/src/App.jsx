@@ -91,6 +91,7 @@ export default function App() {
             baseMetrics.friction_alerts ??
             derivedHigh,
           recovered_carts:
+            baseMetrics.recovered_sessions ??
             baseMetrics.recovered_carts ??
             baseMetrics.recoveredCarts ??
             baseMetrics.recovered_count ??
