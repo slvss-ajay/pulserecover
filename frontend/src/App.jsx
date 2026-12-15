@@ -52,11 +52,53 @@ export default function App() {
 
   const fetchDashboard = async () => {
     try {
-      const res = await fetch(`${API_BASE}/api/dashboard`);
-      if (res.ok) {
-        const data = await res.json();
-        setDashboard(data);
-      }
+      const [sumRes, sesRes, recRes] = await Promise.all([
+        fetch(`${API_BASE}/api/summary`),
+        fetch(`${API_BASE}/api/sessions?limit=25`),
+        fetch(`${API_BASE}/api/recoveries?limit=15`),
+      ]);
+
+      const summary = sumRes.ok ? await sumRes.json() : {};
+      const sessionsRaw = sesRes.ok ? await sesRes.json() : [];
+      const recoveriesRaw = recRes.ok ? await recRes.json() : [];
+
+      const sessionsList = Array.isArray(sessionsRaw)
+        ? sessionsRaw
+        : sessionsRaw.sessions || sessionsRaw.recent_sessions || sessionsRaw.data || [];
+
+      const actionsList = Array.isArray(recoveriesRaw)
+        ? recoveriesRaw
+        : recoveriesRaw.recoveries || recoveriesRaw.recovery_actions || recoveriesRaw.data || [];
+
+      const baseMetrics = summary.metrics || summary.summary || summary || {};
+      const derivedTotal = sessionsList.length;
+      const derivedHigh = sessionsList.filter((x) => Number(x.friction_score || 0) >= 60).length;
+      const derivedRecovered = actionsList.filter(
+        (x) => String(x.status || "").toLowerCase() === "recovered"
+      ).length;
+
+      setDashboard({
+        metrics: {
+          total_sessions:
+            baseMetrics.total_sessions ??
+            baseMetrics.totalSessions ??
+            baseMetrics.sessions_count ??
+            derivedTotal,
+          high_friction_sessions:
+            baseMetrics.high_friction_sessions ??
+            baseMetrics.highFrictionSessions ??
+            baseMetrics.high_friction_count ??
+            baseMetrics.friction_alerts ??
+            derivedHigh,
+          recovered_carts:
+            baseMetrics.recovered_carts ??
+            baseMetrics.recoveredCarts ??
+            baseMetrics.recovered_count ??
+            derivedRecovered,
+        },
+        recent_sessions: sessionsList,
+        recovery_actions: actionsList,
+      });
     } catch (err) {
       console.error("Dashboard fetch error:", err);
     }
